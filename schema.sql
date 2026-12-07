@@ -6,3 +6,5 @@ INSERT INTO categories(name,sort) SELECT column1,column2 FROM (VALUES('اللح�
 INSERT OR IGNORE INTO settings VALUES('hero_title','الجودة اللي تستحقها.. والطعم اللي تحبه'),('hero_text','لحوم مختارة بعناية، وجودة تضمن لك أفضل مذاق في كل وجبة.'),('hero_button','تسوق الآن'),('hero_image',''),('about_text','نختار اللحوم بعناية، ونهتم بالنظافة وتنوع المنتجات ورضا كل عميل.'),('about_image',''),('phone',''),('whatsapp',''),('address',''),('hours',''),('facebook',''),('delivery_fee','0');
 
 CREATE TABLE IF NOT EXISTS login_attempts(ip_hash TEXT PRIMARY KEY,attempts INTEGER NOT NULL DEFAULT 0,window_start INTEGER NOT NULL,blocked_until INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE IF NOT EXISTS hero_image_chunks (chunk_index INTEGER PRIMARY KEY, data TEXT NOT NULL);
