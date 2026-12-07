@@ -1,0 +1,35 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الجزار | AL GAZZAR - لحوم طازجة ومجمدة</title><meta name="description" content="متجر الجزار للحوم الطازجة والمجمدة والدواجن مع خدمة التوصيل"><link rel="stylesheet" href="style.css">
+<header><a class="logo" href="#">الجزار</a><a href="#offers">العروض</a><a href="#cats">الأقسام</a><a href="#shop">جميع المنتجات</a><a href="#about">من نحن</a><a href="#contact">تواصل معنا</a><button onclick="cartView()">السلة (<span id="n">0</span>)</button></header>
+<div class="hero" id="hero"><h1 id="ht"></h1><p id="hx"></p><a class="btn" id="hb" href="#shop"></a></div>
+<section id="offers"><h2>العروض المميزة</h2><div class="grid" id="of"></div></section>
+<section id="cats"><h2>الأقسام</h2><div class="grid" id="cg"></div></section>
+<section id="shop"><h2>جميع المنتجات</h2><input id="q" placeholder="ابحث عن منتج" oninput="shop()"><select id="c" onchange="shop()"></select><select id="s" onchange="shop()"><option value="">الترتيب الافتراضي</option><option value="1">السعر: الأقل أولاً</option><option value="-1">السعر: الأعلى أولاً</option></select><div class="grid" id="pg"></div></section>
+<section><h2>لماذا تختار الجزار؟</h2><div class="grid"><p>🥩 <b>جودة نختارها بعناية</b><br>منتجات تناسب أسرتك.</p><p>❄️ <b>طزاجة وجودة</b><br>اهتمام بالتخزين والتجهيز.</p><p>🏷️ <b>أسعار تنافسية</b><br>جودة ممتازة بسعر مناسب.</p><p>🛵 <b>خدمة توصيل</b><br>طلبك حتى باب البيت.</p></div></section>
+<section id="about"><h2>الجزار.. الجودة تبدأ من الاختيار</h2><p id="ab"></p><img id="ai" alt="محل الجزار" style="max-width:100%" hidden></section>
+<footer id="contact"></footer><dialog id="d"></dialog>
+<script>
+const $=i=>document.getElementById(i),e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ok=u=>/^https:\/\/[^'"()\\\s<>]+$/.test(u),bg=u=>ok(u)?`style="background-image:url('${u.replace(/&/g,'&amp;')}')"`:'';
+let D,cart={};try{cart=JSON.parse(localStorage.cart||'{}')}catch{}
+const P=id=>D.products.find(p=>p.id==id),price=p=>p.sale_price>0&&p.sale_price<p.price?p.sale_price:p.price;
+const tag=p=>price(p)<p.price?`<del>${p.price}</del> <b>${price(p)} ج.م</b> <span class="off">خصم ${Math.round(100-price(p)/p.price*100)}%</span>`:`<b>${p.price} ج.م</b>`;
+const card=p=>`<div class="card"><div class="pic" ${bg(p.image)} onclick="detail(${p.id})"></div><h3>${e(p.name)}</h3><p>${tag(p)} / ${e(p.unit)}</p><button onclick="put(${p.id},1)" ${p.available?'':'disabled'}>${p.available?'أضف إلى السلة':'غير متوفر'}</button></div>`;
+function save(){for(const i in cart)if(!P(i)?.available)delete cart[i];try{localStorage.cart=JSON.stringify(cart)}catch{}$('n').textContent=Object.values(cart).reduce((a,b)=>a+b,0)}
+function put(i,q){cart[i]=Math.min(100,(cart[i]||0)+q);if(cart[i]<1)delete cart[i];save()}
+function show(h){$('d').innerHTML=h+'<p><button onclick="$(\'d\').close()">إغلاق</button></p>';$('d').open||$('d').showModal()}
+function detail(i){const p=P(i);show(`<div class="pic" ${bg(p.image)}></div><h2>${e(p.name)}</h2><p>${e(p.description)}</p><p>${tag(p)} / ${e(p.unit)}</p><input id="dq" type="number" min="1" max="100" value="1"><button onclick="put(${i},Math.max(1,parseInt($('dq').value)||1));$('d').close()" ${p.available?'':'disabled'}>أضف إلى السلة</button>`)}
+function cartView(){const k=Object.keys(cart),sub=k.reduce((s,i)=>s+price(P(i))*cart[i],0),fee=+D.settings.delivery_fee||0;
+if(!k.length)return show('<p>السلة فارغة، أضف منتجات لتبدأ.</p>');
+show(`<h2>سلتك</h2>${k.map(i=>`<p>${e(P(i).name)} (${e(P(i).unit)}) × ${cart[i]} <button onclick="put(${i},1);cartView()">+</button> <button onclick="put(${i},-1);cartView()">−</button> <button onclick="delete cart[${i}];save();cartView()">حذف</button></p>`).join('')}<p>المنتجات ${sub.toFixed(2)} + التوصيل ${fee} = <b>${(sub+fee).toFixed(2)} ج.م</b></p><form onsubmit="send(event)"><input name="name" placeholder="الاسم" required><input name="phone" placeholder="رقم الهاتف" required><input name="area" placeholder="المنطقة" required><textarea name="address" placeholder="العنوان بالتفصيل" required></textarea><textarea name="notes" placeholder="ملاحظات"></textarea><p>الدفع: نقداً عند الاستلام</p><button>تأكيد الطلب</button></form>`)}
+async function send(ev){ev.preventDefault();const f=ev.target,b=f.querySelector('button');b.disabled=true;
+try{const r=await fetch('/api/orders',{method:'POST',body:JSON.stringify({...Object.fromEntries(new FormData(f)),items:Object.entries(cart).map(([id,qty])=>({id,qty}))})}),j=await r.json();if(!r.ok)throw Error(j.error);cart={};save();show(`<h2>تم استلام طلبك</h2><p>رقم الطلب <b>${j.code}</b>، الإجمالي ${j.total} ج.م</p>`)}catch(x){alert(x.message);b.disabled=false}}
+function shop(){const l=D.products.filter(p=>p.name.includes($('q').value.trim())&&(!$('c').value||p.category_id==$('c').value)),s=+$('s').value;if(s)l.sort((a,b)=>s*(price(a)-price(b)));$('pg').innerHTML=l.map(card).join('')||'<p>لا توجد منتجات هنا حالياً.</p>'}
+fetch('/api/store').then(r=>r.json()).then(d=>{D=d;const S=d.settings;$('ht').textContent=S.hero_title;$('hx').textContent=S.hero_text;$('hb').textContent=S.hero_button;$('ab').textContent=S.about_text;
+if(ok(S.hero_image))$('hero').style.backgroundImage=`linear-gradient(#0003,#000c),url("${S.hero_image}")`;
+if(ok(S.about_image)){$('ai').src=S.about_image;$('ai').hidden=false}
+const o=d.products.filter(p=>p.is_offer);$('offers').hidden=!o.length;$('of').innerHTML=o.map(card).join('');
+$('cg').innerHTML=d.categories.map(c=>`<div class="card"><div class="pic" ${bg(c.image)}></div><h3>${e(c.name)}</h3><button onclick="$('c').value=${c.id};shop();location.hash='shop'">استعراض المنتجات</button></div>`).join('');
+$('c').innerHTML='<option value="">كل الأقسام</option>'+d.categories.map(c=>`<option value="${c.id}">${e(c.name)}</option>`).join('');
+$('contact').innerHTML=`<h2>الجزار | AL GAZZAR</h2>`+[['الهاتف',S.phone],['العنوان',S.address],['مواعيد العمل',S.hours]].filter(x=>x[1]).map(x=>`<p>${x[0]}: ${e(x[1])}</p>`).join('')+(S.whatsapp?`<a class="btn" href="https://wa.me/${S.whatsapp.replace(/\D/g,'')}">واتساب</a> `:'')+(ok(S.facebook)?`<a class="btn" href="${e(S.facebook)}">فيسبوك</a>`:'');
+save();shop()}).catch(()=>$('pg').textContent='تعذر تحميل المتجر، أعد تحميل الصفحة.');
+</script></html>

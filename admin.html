@@ -1,0 +1,23 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة تحكم الجزار</title><link rel="stylesheet" href="style.css">
+<header><span class="logo">لوحة الجزار</span><button onclick="home()">الإحصائيات</button><button onclick="orders()">الطلبات</button><button onclick="list('products')">المنتجات</button><button onclick="list('categories')">الأقسام</button><button onclick="conf()">الواجهة والمحتوى</button></header><section id="m"></section>
+<script>
+const m=document.getElementById('m'),e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const L={name:'الاسم',image:'رابط الصورة (https)',sort:'الترتيب',category_id:'القسم',description:'الوصف',price:'السعر',sale_price:'سعر الخصم',unit:'وحدة البيع',available:'متوفر',is_offer:'عرض مميز',hero_title:'عنوان الواجهة',hero_text:'وصف الواجهة',hero_button:'نص الزر',hero_image:'رابط صورة الواجهة',about_text:'نص من نحن',about_image:'رابط صورة المحل',phone:'الهاتف',whatsapp:'واتساب (بكود الدولة)',address:'العنوان',hours:'مواعيد العمل',facebook:'رابط فيسبوك',delivery_fee:'رسوم التوصيل'};
+const F={products:['name','category_id','price','sale_price','unit','description','image','available','is_offer','sort'],categories:['name','image','sort']};
+async function api(p,method='GET',body){const r=await fetch('/api/'+p,{method,body:body&&JSON.stringify(body)}),j=await r.json();if(!r.ok){if(r.status==401&&p!='login')login();else alert(j.error);throw Error(j.error)}return j}
+const store=()=>api('store');
+function login(){m.innerHTML='<form><h2>دخول الإدارة</h2><input type="password" placeholder="كلمة المرور" required><button>دخول</button></form>';m.firstChild.onsubmit=async v=>{v.preventDefault();await api('login','POST',{password:v.target[0].value});home()}}
+async function home(){const s=await api('admin/stats');m.innerHTML='<div class="grid">'+[['مبيعات مكتملة',s.sales],['الطلبات',s.orders],['طلبات جديدة',s.fresh],['المنتجات',s.products],['العملاء',s.customers]].map(x=>`<div class="card"><p>${x[0]}</p><h2>${x[1]||0}</h2></div>`).join('')+'</div>'}
+async function orders(){const o=await api('admin/orders');m.innerHTML=o.map(x=>`<div class="card"><h3>${e(x.code)} (${x.total} ج.م)</h3><p>${e(x.name)}، ${e(x.phone)}<br>${e(x.area)}: ${e(x.address)}<br>${e(x.notes)}</p><p>${JSON.parse(x.items).map(i=>`${e(i.name)} (${e(i.unit)}) × ${i.qty}`).join('<br>')}</p><select onchange="api('admin/orders/${x.id}','PUT',{status:this.value})">${['جديد','قيد التجهيز','خرج للتوصيل','مكتمل','ملغي'].map(s=>`<option ${s==x.status?'selected':''}>${s}</option>`).join('')}</select></div><br>`).join('')||'<p>لا توجد طلبات بعد.</p>'}
+async function list(t){await api('admin/stats');const d=await store();m.innerHTML='<button>إضافة</button><table></table>';m.querySelector('button').onclick=()=>form(t,{},d);
+for(const r of d[t]){const tr=m.querySelector('table').insertRow();tr.innerHTML=`<td>${e(r.name)}</td><td><button>تعديل</button> <button>حذف</button></td>`;const[a,b]=tr.querySelectorAll('button');a.onclick=()=>form(t,r,d);b.onclick=async()=>{if(confirm('حذف '+r.name+'؟')){await api(`admin/${t}/${r.id}`,'DELETE');list(t)}}}}
+function field(k,v,d){const sel=(opts,cur)=>`<select name="${k}">${opts.map(([val,text])=>`<option value="${val}" ${val==cur?'selected':''}>${e(text)}</option>`).join('')}</select>`;
+if(k=='category_id')return sel(d.categories.map(c=>[c.id,c.name]),v);
+if(k=='available'||k=='is_offer')return sel([[1,'نعم'],[0,'لا']],v??(k=='available'?1:0));
+if(k=='unit')return sel(['كيلو','نصف كيلو','قطعة','عبوة'].map(u=>[u,u]),v);
+return `<input name="${k}" value="${e(v)}" ${k=='name'||k=='price'?'required':''}>`}
+function edit(keys,r,d,done){m.innerHTML='<form>'+keys.map(k=>`<label>${L[k]}${field(k,r[k],d)}</label>`).join('')+'<button>حفظ</button></form>';m.firstChild.onsubmit=async v=>{v.preventDefault();await done(Object.fromEntries(new FormData(v.target)))}}
+const form=(t,r,d)=>edit(F[t],r,d,async b=>{await api(`admin/${t}${r.id?'/'+r.id:''}`,r.id?'PUT':'POST',b);list(t)});
+async function conf(){await api('admin/stats');const{settings:s}=await store();edit(Object.keys(s),s,null,async b=>{await api('admin/settings','PUT',b);alert('تم الحفظ')})}
+home();
+</script></html>
