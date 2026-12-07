@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إدارة متجر الجزار</title><link rel="stylesheet" href="style.css"><main><h1>لوحة تحكم الجزار</h1><section id="login"><form id="lf"><input name="password" type="password" placeholder="كلمة مرور الإدارة" required><button>دخول</button></form></section><section id="app" hidden><nav><button onclick="home()">الرئيسية</button><button onclick="list('orders')">الطلبات</button><button onclick="list('products')">المنتجات</button><button onclick="list('categories')">الأقسام</button><button onclick="conf()">الإعدادات</button><button onclick="location.reload()">خروج</button></nav><div id="m"></div></section></main><script>
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إدارة متجر الجزار</title><link rel="stylesheet" href="style.css"><main><h1>لوحة تحكم الجزار</h1><section id="login"><form id="lf"><input name="password" type="password" placeholder="كلمة مرور الإدارة" required><button>دخول</button></form></section><section id="app" hidden><nav><button onclick="home()">الرئيسية</button><button onclick="list('orders')">الطلبات</button><button onclick="list('products')">المنتجات</button><button onclick="list('categories')">الأقسام</button><button onclick="conf()">الإعدادات</button><button onclick="heroManager()">صورة الواجهة</button><button onclick="location.reload()">خروج</button></nav><div id="m"></div></section></main><script>
 const $=i=>document.getElementById(i),e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 async function api(p,method='GET',body){const r=await fetch('/api/'+p,{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||'حدث خطأ');return j}
 $('lf').onsubmit=async ev=>{ev.preventDefault();try{await api('login','POST',{password:new FormData(ev.target).get('password')});$('login').hidden=true;$('app').hidden=false;home()}catch(x){alert(x.message)}};
@@ -13,6 +13,33 @@ function field(k,v,d){if(k==='category_id')return sel(k,d.map(c=>[c.id,c.name]),
 function sel(k,a,v){return `<select name="${k}">${a.map(x=>`<option value="${x[0]}" ${String(x[0])===String(v)?'selected':''}>${e(x[1])}</option>`).join('')}</select>`}
 function edit(keys,r,d,done){m.innerHTML='<form>'+keys.map(k=>`<label>${L[k]||k}${field(k,r[k],d)}</label>`).join('')+'<button>حفظ</button></form>';m.firstChild.onsubmit=async v=>{v.preventDefault();await done(Object.fromEntries(new FormData(v.target)))}}
 async function form(t,r,hasProducts){const d=hasProducts?(await store()).categories:null;edit(F[t],r,d,async b=>{await api('admin/'+t+(r.id?'/'+r.id:''),r.id?'PUT':'POST',b);list(t)})}
-async function conf(){const{settings:s}=await store();edit(Object.keys(s),s,null,async b=>{await api('admin/settings','PUT',b);alert('تم الحفظ')})}
+async function conf(){const{settings:s}=await store();delete s.hero_image;edit(Object.keys(s),s,null,async b=>{await api('admin/settings','PUT',b);alert('تم الحفظ')})}
+async function heroManager(){
+ const {settings:s}=await store();
+ m.innerHTML='<h2>صورة واجهة المتجر</h2><p>ارفع صورة عريضة عالية الجودة لتظهر أعلى الصفحة الرئيسية. سيتم تجهيزها بصيغة WebP وتخزينها داخل D1.</p><div style="max-width:100%;margin:14px 0"><img id="heroPreview" alt="معاينة صورة الواجهة" style="width:100%;max-height:320px;object-fit:cover;border-radius:12px;'+(s.hero_image?'':'display:none;')+'" src="'+(s.hero_image||'')+'"></div><input id="heroFile" type="file" accept="image/*"><p id="heroStatus"></p><button id="heroSave">رفع وحفظ الصورة</button> <button id="heroDelete" type="button">حذف الصورة</button>';
+ const file=$('heroFile'),preview=$('heroPreview'),status=$('heroStatus');
+ file.onchange=()=>{const f=file.files[0];if(!f)return;const u=URL.createObjectURL(f);preview.src=u;preview.style.display='block'};
+ $('heroSave').onclick=async()=>{
+  const f=file.files[0];if(!f)return alert('اختر صورة أولاً');
+  try{
+   status.textContent='جاري تجهيز الصورة...';
+   const img=new Image(),url=URL.createObjectURL(f);
+   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});
+   const scale=Math.min(1,2000/img.width),canvas=document.createElement('canvas');
+   canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);
+   let blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.88));
+   if(!blob)throw Error('تعذر معالجة الصورة');
+   if(blob.size>1750000)blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.72));
+   if(!blob||blob.size>1750000)throw Error('حجم الصورة كبير. اختر صورة أصغر أو أبعادًا أقل.');
+   const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(blob)});
+   status.textContent='جاري رفع الصورة وحفظها...';
+   await api('admin/hero-image','POST',{mime:'image/webp',data});
+   status.textContent='تم حفظ الصورة بنجاح. حدّث واجهة المتجر لمشاهدتها.';
+   preview.src=URL.createObjectURL(blob);preview.style.display='block';file.value='';
+  }catch(x){status.textContent='';alert(x.message||'تعذر رفع الصورة')}
+ };
+ $('heroDelete').onclick=async()=>{if(!confirm('هل تريد حذف صورة الواجهة؟'))return;await api('admin/hero-image','DELETE');preview.removeAttribute('src');preview.style.display='none';status.textContent='تم حذف الصورة'};
+}
 home();
 </script></html>
