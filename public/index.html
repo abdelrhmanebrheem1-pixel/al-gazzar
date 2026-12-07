@@ -9,7 +9,7 @@
 <footer id="contact"></footer><dialog id="d"></dialog>
 <script>
 const $=i=>document.getElementById(i),e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const ok=u=>/^https:\/\/[^'"()\\\s<>]+$/.test(u),bg=u=>ok(u)?`style="background-image:url('${u.replace(/&/g,'&amp;')}')"`:'';
+const ok=u=>/^https:\/\/[^'"()\\\s<>]+$/.test(u)||/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(u),bg=u=>ok(u)?`style="background-image:url('${u.replace(/&/g,'&amp;')}')"`:'';
 let D,cart={};try{cart=JSON.parse(localStorage.cart||'{}')}catch{}
 const P=id=>D.products.find(p=>p.id==id),price=p=>p.sale_price>0&&p.sale_price<p.price?p.sale_price:p.price;
 const tag=p=>price(p)<p.price?`<del>${p.price}</del> <b>${price(p)} ج.م</b> <span class="off">خصم ${Math.round(100-price(p)/p.price*100)}%</span>`:`<b>${p.price} ج.م</b>`;
