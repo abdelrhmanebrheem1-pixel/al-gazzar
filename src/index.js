@@ -7,6 +7,8 @@ async function ipKey(req){const ip=req.headers.get('CF-Connecting-IP')||'local';
 async function authed(req,env){const m=/sid=(\d+)\.([^;]+)/.exec(req.headers.get('cookie')||'');return !!m&&!!env.SESSION_SECRET&&+m[1]>Date.now()&&m[2]===await sign(env,m[1])}
 const all=async(env,q)=>(await env.DB.prepare(q).all()).results;
 const settings=async env=>Object.fromEntries((await all(env,'SELECT * FROM settings')).map(r=>[r.key,r.value]));
+async function ensureHeroTable(env){await env.DB.prepare('CREATE TABLE IF NOT EXISTS hero_image_chunks (chunk_index INTEGER PRIMARY KEY, data TEXT NOT NULL)').run()}
+async function getHeroImage(env){const s=await settings(env);if(s.hero_image==='d1:hero'){await ensureHeroTable(env);const rows=await all(env,'SELECT data FROM hero_image_chunks ORDER BY chunk_index');s.hero_image='data:image/webp;base64,'+rows.map(x=>x.data).join('')}return s;}
 async function order(env,b){
  const t=(v,n)=>String(v||'').trim().slice(0,n);
  const name=t(b.name,80),phone=t(b.phone,20),area=t(b.area,80),address=t(b.address,300);
@@ -28,7 +30,7 @@ export default{async fetch(req,env){
  const [,api,a,b,id]=new URL(req.url).pathname.split('/'),m=req.method;
  if(api!=='api')return J({error:'غير موجود'},404);
  try{
-  if(a==='store')return J({settings:await settings(env),categories:await all(env,'SELECT * FROM categories ORDER BY sort,id'),products:await all(env,'SELECT * FROM products ORDER BY sort,id DESC')});
+  if(a==='store')return J({settings:await getHeroImage(env),categories:await all(env,'SELECT * FROM categories ORDER BY sort,id'),products:await all(env,'SELECT * FROM products ORDER BY sort,id DESC')});
   const body=m==='POST'||m==='PUT'?await req.json():{};
   if(a==='orders'&&m==='POST')return await order(env,body);
   if(a==='login'&&m==='POST'){
@@ -46,6 +48,19 @@ export default{async fetch(req,env){
    return J({ok:1},200,{'set-cookie':`sid=${exp}.${await sign(env,exp)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800`});
   }
   if(a!=='admin'||!await authed(req,env))return J({error:'غير مصرح'},401);
+  if(b==='hero-image'&&m==='POST'){
+   if(body.mime!=='image/webp'||typeof body.data!=='string'||! /^[A-Za-z0-9+/=]+$/.test(body.data)||body.data.length>2400000)return J({error:'الصورة غير صالحة أو حجمها كبير. اختر صورة أصغر.'},400);
+   await ensureHeroTable(env);
+   await env.DB.prepare('DELETE FROM hero_image_chunks').run();
+   const chunks=body.data.match(/.{1,90000}/g)||[];
+   for(let i=0;i<chunks.length;i++)await env.DB.prepare('INSERT INTO hero_image_chunks(chunk_index,data) VALUES(?,?)').bind(i,chunks[i]).run();
+   await env.DB.prepare("UPDATE settings SET value='d1:hero' WHERE key='hero_image'").run();
+   return J({ok:1,chunks:chunks.length});
+  }
+  if(b==='hero-image'&&m==='DELETE'){
+   await ensureHeroTable(env);await env.DB.prepare('DELETE FROM hero_image_chunks').run();
+   await env.DB.prepare("UPDATE settings SET value='' WHERE key='hero_image'").run();return J({ok:1});
+  }
   if(b==='orders'){
    if(m==='PUT'){if(!STATUS.includes(body.status))return J({error:'حالة غير صحيحة'},400);await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind(body.status,id).run();return J({ok:1})}
    return J(await all(env,'SELECT * FROM orders ORDER BY id DESC LIMIT 200'));
